@@ -9,16 +9,13 @@ import sys
 import os
 import logging
 
+# The add-on's log goes to its own file only. On some Anki versions the root logger writes to Anki's error handler,
+# which opens its "may be caused by an add-on" dialog for every line that reaches it.
+logging.getLogger("migaku").propagate = False
+
 # Set up logger for addon initialization
 logger = logging.getLogger("migaku.addon")
 logger.setLevel(logging.INFO)
-
-# Log startup message
-logger.info("=" * 60)
-logger.info("Migaku Anki Addon loading...")
-logger.info(f"Python version: {sys.version}")
-logger.info(f"Platform: {platform()}")
-logger.info("=" * 60)
 
 import aqt
 from aqt.qt import *
@@ -54,6 +51,12 @@ def setup_file_logging():
                 if hasattr(handler, 'baseFilename') and handler.baseFilename == log_file:
                     # Already set up
                     return True
+
+        # Stop writing to a previously opened profile's log
+        for handler in list(migaku_logger.handlers):
+            if isinstance(handler, logging.handlers.RotatingFileHandler):
+                migaku_logger.removeHandler(handler)
+                handler.close()
 
         # Create file handler with rotation (max 5MB, keep 2 backups)
         from logging.handlers import RotatingFileHandler
@@ -97,6 +100,13 @@ _early_log_buffer = MemoryHandler(capacity=1000, flushLevel=logging.ERROR)
 formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 _early_log_buffer.setFormatter(formatter)
 migaku_logger.addHandler(_early_log_buffer)
+
+# Log startup message once the buffer can hold it, as the 'migaku' logger doesn't propagate
+logger.info("=" * 60)
+logger.info("Migaku Anki Addon loading...")
+logger.info(f"Python version: {sys.version}")
+logger.info(f"Platform: {platform()}")
+logger.info("=" * 60)
 
 # Try to initialize file logging immediately (likely will fail, but worth trying)
 setup_file_logging()
