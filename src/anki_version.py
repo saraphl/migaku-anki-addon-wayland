@@ -2,8 +2,9 @@ from anki.buildinfo import version
 from aqt.qt import *
 from .util import show_msg_box
 from . import config
+from .supported_versions import TESTED_FROM, TESTED_UNTIL, display, parse
 from enum import Enum
-import re
+import math
 
 # This can be used when older versions continue to be supported
 recommended_version_lower_tuple = (2, 1, 49)
@@ -13,9 +14,8 @@ recommended_version_tuple = (2, 1, 65)
 recommended_version = ".".join(str(x) for x in recommended_version_tuple)
 recommended_version_lower = ".".join(str(x) for x in recommended_version_lower_tuple)
 
-# Current recommended version using Anki's year.month.patch versioning scheme; the patch is not checked
-new_recommended_version_tuple = (26, 11)
-new_recommended_version = f"{new_recommended_version_tuple[0]}.{new_recommended_version_tuple[1]:02d}"
+# Current recommended version using Anki's year.month.patch versioning scheme
+new_recommended_version = display(TESTED_UNTIL)
 
 
 class VersionState(Enum):
@@ -25,44 +25,32 @@ class VersionState(Enum):
     UNKNOWN = 3
 
 
-def parse_version():
-    # Leading digits of each part, so a pre-release such as 26.11rc1 reads as 26.11; None if unparseable
-    parts = [re.match(r"\d+", part) for part in version.split(".")]
-    if len(parts) < 2 or not all(parts):
-        return None
-    return tuple(int(part.group()) for part in parts)
-
-
 def ignore_key() -> str:
-    # Dismissals cover every patch release of a year.month version, like the check itself
-    version_tuple = parse_version()
+    # Dismissals cover every patch release of a year.month version
+    version_tuple = parse(version)
     if version_tuple is None or version_tuple[0] <= 2:
         return version
     return f"{version_tuple[0]}.{version_tuple[1]:02d}"
 
 
 def get_state() -> VersionState:
-    version_tuple = parse_version()
+    version_tuple = parse(version)
     if version_tuple is None:
         return VersionState.UNKNOWN
 
     if version_tuple[0] <= 2:
         # Old versioning scheme
         # Major, minor, patch are all breaking
-        if version_tuple < recommended_version_lower_tuple:
-            return VersionState.LOWER
-
-        if version_tuple > recommended_version_tuple:
-            return VersionState.HIGHER
+        lowest, highest = recommended_version_lower_tuple, recommended_version_tuple
     else:
-        # New versioning scheme: any patch release of the recommended year.month is OK
-        new_version_tuple = version_tuple[:2]
+        # Any patch release of the newest supported year.month is OK, e.g. 26.11.1
+        lowest, highest = TESTED_FROM, (*TESTED_UNTIL[:2], math.inf)
 
-        if new_version_tuple < new_recommended_version_tuple:
-            return VersionState.LOWER
+    if version_tuple < lowest:
+        return VersionState.LOWER
 
-        if new_version_tuple > new_recommended_version_tuple:
-            return VersionState.HIGHER
+    if version_tuple > highest:
+        return VersionState.HIGHER
 
     return VersionState.OK
 

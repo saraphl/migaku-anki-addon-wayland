@@ -13,10 +13,10 @@
 
 ## Supported Anki version
 
-- The latest supported Anki version is currently `26.11` (any patch release, e.g. `26.11.1`, is accepted).
-- The runtime compatibility value is maintained separately in `src/anki_version.py`; AnkiWeb compatibility settings do not update it automatically.
+- The add-on supports the Anki versions in `src/supported_versions.py`, currently `23.12.1` to `26.11` (any patch release of the newest, e.g. `26.11.1`, is accepted), and shows no message at start on them.
+- The range is maintained separately from AnkiWeb; AnkiWeb compatibility settings do not update it automatically.
 - Before add-on update or versioning work, ask the developer running the session whether the supported Anki version should also change. If they have not supplied the value, explicitly confirm it against AnkiWeb before editing version-related files.
-- Keep the AnkiWeb compatibility setting and `src/anki_version.py` aligned, and state the confirmed value in the implementation handoff.
+- Keep the maximum Anki version on AnkiWeb and `TESTED_UNTIL` in `src/supported_versions.py` aligned, and state the confirmed value in the implementation handoff.
 
 ## Agent-aware release changesets
 
