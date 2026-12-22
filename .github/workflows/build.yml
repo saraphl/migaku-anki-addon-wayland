@@ -65,6 +65,6 @@ jobs:
           else
             gh release create "$tag" "${{ steps.version.outputs.asset_path }}" \
               --verify-tag \
-              --title "Migaku Anki Add-on $tag" \
+              --title "$tag" \
               --notes-file "${{ steps.version.outputs.notes_path }}"
           fi
