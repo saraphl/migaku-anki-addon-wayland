@@ -34,8 +34,12 @@ jobs:
           fetch-depth: 0
 
       # Before anything else, so a tag with no changelog entry fails at once instead of publishing empty notes.
+      # Step outputs reach scripts through env, so a tag name is never parsed as shell code.
       - name: Extract release notes from CHANGELOG.md
-        run: python3 tools/release_notes.py "${{ steps.version.outputs.version }}" > "${{ steps.version.outputs.notes_path }}"
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          NOTES_PATH: ${{ steps.version.outputs.notes_path }}
+        run: python3 tools/release_notes.py "$VERSION" > "$NOTES_PATH"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -51,20 +55,23 @@ jobs:
 
       # Written outside dist/, where build_ankiaddon.py only allows upstream's archive name.
       - name: Build release archive
-        run: |
-          MIGAKU_VERSION="${{ steps.version.outputs.tag }}" \
-            python3 tools/build_ankiaddon.py --output "${{ steps.version.outputs.asset_path }}"
+        env:
+          MIGAKU_VERSION: ${{ steps.version.outputs.tag }}
+          ASSET_PATH: ${{ steps.version.outputs.asset_path }}
+        run: python3 tools/build_ankiaddon.py --output "$ASSET_PATH"
 
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          ASSET_PATH: ${{ steps.version.outputs.asset_path }}
+          NOTES_PATH: ${{ steps.version.outputs.notes_path }}
         run: |
-          tag="${{ steps.version.outputs.tag }}"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "${{ steps.version.outputs.asset_path }}" --clobber
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET_PATH" --clobber
           else
-            gh release create "$tag" "${{ steps.version.outputs.asset_path }}" \
+            gh release create "$TAG" "$ASSET_PATH" \
               --verify-tag \
-              --title "$tag" \
-              --notes-file "${{ steps.version.outputs.notes_path }}"
+              --title "$TAG" \
+              --notes-file "$NOTES_PATH"
           fi

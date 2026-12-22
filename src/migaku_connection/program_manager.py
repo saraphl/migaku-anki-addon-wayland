@@ -13,7 +13,7 @@ from anki.utils import is_lin, is_mac, is_win
 from .. import util
 from .. import config
 from . import program_download
-from .program_download import CANNOT_RUN, NETWORK_FAILED, NotOnServer
+from .program_download import CANNOT_RUN, NETWORK_FAILED, NOTHING_TO_TRY, NotOnServer
 
 
 # Migaku addition to prevent window flashing
@@ -97,6 +97,7 @@ class ProgramManager(aqt.qt.QObject):
         print(self.program_path)
         # What the download answers unless it stops before deciding
         self.download_outcome, self.newly_unusable = NETWORK_FAILED, []
+        self.missing_on_server = []
         download_thread = DownloadThread(self._download, self.parent())
         download_thread.finished.connect(self.finished_download)
         download_thread.start()
@@ -114,7 +115,10 @@ class ProgramManager(aqt.qt.QObject):
             if not ProgramManager.cannot_run_shown:
                 ProgramManager.cannot_run_shown = True
                 util.show_critical(program_download.cannot_run_message(is_mac))
-        elif self.download_outcome == NETWORK_FAILED:
+        # Every build missing on the server fails like a download; a Mac that skipped its remembered builds was told already
+        elif self.download_outcome == NETWORK_FAILED or (
+            self.download_outcome == NOTHING_TO_TRY and set(self.missing_on_server) == set(self.os_download_uris())
+        ):
             util.show_critical(
                 f"Downloading {self.program_name} failed.\n\n"
                 "It is required for converting media files during card creation.\n\n"
@@ -143,6 +147,7 @@ class ProgramManager(aqt.qt.QObject):
         with open(download_path, "wb") as f:
             with requests.get(uri, stream=True) as r:
                 if r.status_code == 404:
+                    self.missing_on_server.append(uri)
                     raise NotOnServer(uri)
                 r.raise_for_status()
                 total = int(r.headers["Content-Length"])
